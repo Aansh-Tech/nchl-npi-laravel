@@ -20,81 +20,81 @@ use Aansh\NchlNpi\Support\TokenString;
  */
 final class SignatureSigner
 {
-  public function __construct(
-    private readonly KeyStore $keys,
-  ) {}
+    public function __construct(
+        private readonly KeyStore $keys,
+    ) {}
 
-  /**
-   * Sign a canonical token string and return base64, ready for body["token"].
-   */
-  public function sign(ConnectionConfig $config, TokenString $tokenString): string
-  {
-    $key = $this->keys->privateKey($config);
+    /**
+     * Sign a canonical token string and return base64, ready for body["token"].
+     */
+    public function sign(ConnectionConfig $config, TokenString $tokenString): string
+    {
+        $key = $this->keys->privateKey($config);
 
-    // openssl_sign() writes the raw signature into this buffer by reference.
-    $signature = '';
+        // openssl_sign() writes the raw signature into this buffer by reference.
+        $signature = '';
 
-    $ok = openssl_sign((string) $tokenString, $signature, $key, OPENSSL_ALGO_SHA256);
+        $ok = openssl_sign((string) $tokenString, $signature, $key, OPENSSL_ALGO_SHA256);
 
-    if ($ok !== true) {
-      throw new MalformedSignatureException(sprintf(
-        'Unable to sign the NPI token string for connection [%s].',
-        $config->name,
-      ));
+        if ($ok !== true) {
+            throw new MalformedSignatureException(sprintf(
+                'Unable to sign the NPI token string for connection [%s].',
+                $config->name,
+            ));
+        }
+
+        // openssl_sign() fills this buffer by reference and OpenSSL's stub leaves
+        // it untyped, so narrow it before use.
+        if (! is_string($signature)) {
+            throw new MalformedSignatureException(sprintf(
+                'NPI connection [%s] produced a signature of an unexpected type.',
+                $config->name,
+            ));
+        }
+
+        return base64_encode($signature);
     }
 
-    // openssl_sign() fills this buffer by reference and OpenSSL's stub leaves
-    // it untyped, so narrow it before use.
-    if (! is_string($signature)) {
-      throw new MalformedSignatureException(sprintf(
-        'NPI connection [%s] produced a signature of an unexpected type.',
-        $config->name,
-      ));
+    /**
+     * Verify a signature produced by NCHL against the canonical string. Used by
+     * the inbound webhook middleware and by round-trip tests.
+     */
+    public function verify(ConnectionConfig $config, string $plain, string $signature): bool
+    {
+        $decoded = base64_decode($signature, true);
+
+        if ($decoded === false || $decoded === '') {
+            return false;
+        }
+
+        $key = $this->keys->publicKeyFromPrivate($config);
+
+        return openssl_verify($plain, $decoded, $key, OPENSSL_ALGO_SHA256) === 1;
     }
 
-    return base64_encode($signature);
-  }
+    /**
+     * Verify against an explicit public key, for the case where NCHL signs with
+     * a different certificate than the member's own.
+     */
+    public function verifyWithKey(string $publicKeyPem, string $plain, string $signature): bool
+    {
+        $decoded = base64_decode($signature, true);
 
-  /**
-   * Verify a signature produced by NCHL against the canonical string. Used by
-   * the inbound webhook middleware and by round-trip tests.
-   */
-  public function verify(ConnectionConfig $config, string $plain, string $signature): bool
-  {
-    $decoded = base64_decode($signature, true);
+        if ($decoded === false || $decoded === '') {
+            return false;
+        }
 
-    if ($decoded === false || $decoded === '') {
-      return false;
+        $key = openssl_pkey_get_public($publicKeyPem);
+
+        if ($key === false) {
+            return false;
+        }
+
+        return openssl_verify($plain, $decoded, $key, OPENSSL_ALGO_SHA256) === 1;
     }
 
-    $key = $this->keys->publicKeyFromPrivate($config);
-
-    return openssl_verify($plain, $decoded, $key, OPENSSL_ALGO_SHA256) === 1;
-  }
-
-  /**
-   * Verify against an explicit public key, for the case where NCHL signs with
-   * a different certificate than the member's own.
-   */
-  public function verifyWithKey(string $publicKeyPem, string $plain, string $signature): bool
-  {
-    $decoded = base64_decode($signature, true);
-
-    if ($decoded === false || $decoded === '') {
-      return false;
+    public function forget(): void
+    {
+        $this->keys->flush();
     }
-
-    $key = openssl_pkey_get_public($publicKeyPem);
-
-    if ($key === false) {
-      return false;
-    }
-
-    return openssl_verify($plain, $decoded, $key, OPENSSL_ALGO_SHA256) === 1;
-  }
-
-  public function forget(): void
-  {
-    $this->keys->flush();
-  }
 }

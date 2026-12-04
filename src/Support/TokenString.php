@@ -20,97 +20,97 @@ use Stringable;
  */
 final class TokenString implements Stringable
 {
-  /** @var list<string> */
-  private readonly array $parts;
+    /** @var list<string> */
+    private readonly array $parts;
 
-  /**
-   * @param  list<string>  $parts
-   */
-  private function __construct(array $parts)
-  {
-    $this->parts = $parts;
-  }
-
-  /**
-   * @param  array<int, string|int|float|Money|Stringable|bool|null>  $parts
-   */
-  public static function of(array $parts, bool $semicolonTerminator = false): self
-  {
-    $normalised = [];
-
-    foreach ($parts as $part) {
-      $normalised[] = self::stringify($part);
+    /**
+     * @param  list<string>  $parts
+     */
+    private function __construct(array $parts)
+    {
+        $this->parts = $parts;
     }
 
-    if ($semicolonTerminator) {
-      $last = array_key_last($normalised);
+    /**
+     * @param  array<int, string|int|float|Money|Stringable|bool|null>  $parts
+     */
+    public static function of(array $parts, bool $semicolonTerminator = false): self
+    {
+        $normalised = [];
 
-      if ($last !== null) {
-        $normalised[$last] .= ';';
-      }
+        foreach ($parts as $part) {
+            $normalised[] = self::stringify($part);
+        }
+
+        if ($semicolonTerminator) {
+            $last = array_key_last($normalised);
+
+            if ($last !== null) {
+                $normalised[$last] .= ';';
+            }
+        }
+
+        return new self($normalised);
     }
 
-    return new self($normalised);
-  }
-
-  /**
-   * Escape hatch for endpoints whose string is built progressively (the
-   * per-transaction segments of a batch post).
-   */
-  public static function raw(string $value): self
-  {
-    return new self([$value]);
-  }
-
-  public function append(string $part): self
-  {
-    return new self([...$this->parts, $part]);
-  }
-
-  public function join(self $other): self
-  {
-    return new self([...$this->parts, ...$other->parts]);
-  }
-
-  /**
-   * @return list<string>
-   */
-  public function parts(): array
-  {
-    return $this->parts;
-  }
-
-  public function __toString(): string
-  {
-    return implode(',', $this->parts);
-  }
-
-  public static function stringify(mixed $part): string
-  {
-    if ($part === null) {
-      return '';
+    /**
+     * Escape hatch for endpoints whose string is built progressively (the
+     * per-transaction segments of a batch post).
+     */
+    public static function raw(string $value): self
+    {
+        return new self([$value]);
     }
 
-    if ($part === true) {
-      return 'Y';
+    public function append(string $part): self
+    {
+        return new self([...$this->parts, $part]);
     }
 
-    if ($part === false) {
-      return 'N';
+    public function join(self $other): self
+    {
+        return new self([...$this->parts, ...$other->parts]);
     }
 
-    if ($part instanceof Money) {
-      return $part->toTokenString();
+    /**
+     * @return list<string>
+     */
+    public function parts(): array
+    {
+        return $this->parts;
     }
 
-    if (is_float($part)) {
-      return rtrim(rtrim(sprintf('%.10F', $part), '0'), '.');
+    public function __toString(): string
+    {
+        return implode(',', $this->parts);
     }
 
-    if (is_string($part) || is_int($part) || $part instanceof Stringable) {
-      return (string) $part;
-    }
+    public static function stringify(mixed $part): string
+    {
+        if ($part === null) {
+            return '';
+        }
 
-    return '';
-  }
+        if ($part === true) {
+            return 'Y';
+        }
+
+        if ($part === false) {
+            return 'N';
+        }
+
+        if ($part instanceof Money) {
+            return $part->toTokenString();
+        }
+
+        if (is_float($part)) {
+            return rtrim(rtrim(sprintf('%.10F', $part), '0'), '.');
+        }
+
+        if (is_string($part) || is_int($part) || $part instanceof Stringable) {
+            return (string) $part;
+        }
+
+        return '';
+    }
 }

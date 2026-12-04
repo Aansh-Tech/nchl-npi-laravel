@@ -8,6 +8,36 @@ debit/credit state pairs).
 
 ---
 
+## 0. Status
+
+Phases **P0 and P1 are implemented and shipped**; the rest is planned. This
+document is kept as the design record, not as a to-do list — see the table at the
+end of this section for what actually exists.
+
+| Phase | Content | State |
+|---|---|---|
+| **P0** | Skeleton: config, transport, `KeyStore` (PKCS#12), `SignatureSigner`, `TokenProvider`, exceptions, `Money`, `nchl-npi:test` | **done** |
+| **P1** | Account validation / balance / statement, `postcipsbatch`, `postnchlipsbatch`, reporting, master data | **done** |
+| **P3** | Billers: categories, app journey, lodge, confirm, creditor status | **done** |
+| **P2** | VPA (participants, fetch account, pay, reporting) | planned |
+| **P4** | Billers Gateway v2 (JWS+JWE token, `npiObject`, `confirmbillerpay`) | planned |
+| **P5** | Inbound R2P webhooks + NCHL signature-verification middleware | planned |
+| **P6** | E-mandate tokenization, net settlement, NFC, account statement hardening | planned |
+
+Current gates: 66 tests, PHPStan level max clean, Pint clean, CI green across
+PHP 8.3/8.4 × Laravel 12/13.
+
+Two things carried forward from the build that are worth remembering:
+
+1. **No NCHL sandbox was available.** Every signed endpoint is asserted against a
+   literal string from the specification, and all behaviour is covered by fixtures.
+   The first live run is `php artisan nchl-npi:test`.
+2. **The `postcipsbatch` token terminator is unresolved.** The specification prose
+   puts a stray `;` after the transaction amount; its only worked example omits it.
+   The default follows the example, and `NCHL_NPI_TOKEN_SEMICOLON=true` flips it.
+
+---
+
 ## 1. Source material reviewed
 
 | Doc section | URL | Drives |

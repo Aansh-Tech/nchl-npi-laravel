@@ -12,57 +12,57 @@ use Aansh\NchlNpi\Support\Cast;
  */
 final class ConfigConnectionProvider implements ConnectionProvider
 {
-  public function find(string $name): ?array
-  {
-    $connections = config('nchl-npi.connections', []);
+    public function find(string $name): ?array
+    {
+        $connections = config('nchl-npi.connections', []);
 
-    if (! is_array($connections)) {
-      return null;
+        if (! is_array($connections)) {
+            return null;
+        }
+
+        $connection = $connections[$name] ?? null;
+
+        return is_array($connection) ? Cast::asStringMap($connection) : null;
     }
 
-    $connection = $connections[$name] ?? null;
+    public function all(): array
+    {
+        $connections = config('nchl-npi.connections', []);
 
-    return is_array($connection) ? Cast::asStringMap($connection) : null;
-  }
+        if (! is_array($connections)) {
+            return [];
+        }
 
-  public function all(): array
-  {
-    $connections = config('nchl-npi.connections', []);
+        $default = $this->defaultName();
+        $rows = [];
 
-    if (! is_array($connections)) {
-      return [];
+        foreach ($connections as $name => $connection) {
+            if (! is_array($connection)) {
+                continue;
+            }
+
+            $rows[] = [
+                'name' => (string) $name,
+                'label' => (string) $name,
+                'active' => true,
+                'is_default' => (string) $name === $default,
+                'user_id' => isset($connection['user_id']) ? Cast::asString($connection['user_id']) : null,
+                'debtor_agent' => isset($connection['debtor_agent']) ? Cast::asString($connection['debtor_agent']) : null,
+            ];
+        }
+
+        return $rows;
     }
 
-    $default = $this->defaultName();
-    $rows = [];
-
-    foreach ($connections as $name => $connection) {
-      if (! is_array($connection)) {
-        continue;
-      }
-
-      $rows[] = [
-        'name' => (string) $name,
-        'label' => (string) $name,
-        'active' => true,
-        'is_default' => (string) $name === $default,
-        'user_id' => isset($connection['user_id']) ? Cast::asString($connection['user_id']) : null,
-        'debtor_agent' => isset($connection['debtor_agent']) ? Cast::asString($connection['debtor_agent']) : null,
-      ];
+    public function defaultName(): string
+    {
+        // Mirrors the original `(string)` cast: an explicitly null default name
+        // stays empty rather than falling back.
+        return Cast::asString(config('nchl-npi.default', 'default'));
     }
 
-    return $rows;
-  }
-
-  public function defaultName(): string
-  {
-    // Mirrors the original `(string)` cast: an explicitly null default name
-    // stays empty rather than falling back.
-    return Cast::asString(config('nchl-npi.default', 'default'));
-  }
-
-  public function flush(?string $name = null): void
-  {
-    // Config connections are read fresh every time; nothing to invalidate.
-  }
+    public function flush(?string $name = null): void
+    {
+        // Config connections are read fresh every time; nothing to invalidate.
+    }
 }

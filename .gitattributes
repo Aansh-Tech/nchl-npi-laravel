@@ -1,0 +1,23 @@
+# Normalise every text file to LF in the repository, whatever the platform.
+# Without this, core.autocrlf on Windows rewrites the whole codebase on commit
+# and every diff becomes line-ending noise.
+* text=auto eol=lf
+
+# Windows-only project files keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary fixtures must never be touched.
+*.p12 binary
+*.pfx binary
+*.pem binary
+*.crt binary
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.zip binary
+
+# Composer lock is generated; keep it out of diffs entirely.
+composer.lock binary

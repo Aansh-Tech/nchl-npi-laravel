@@ -20,20 +20,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.3', '8.4']
-        laravel: ['12', '13']
+        php: ["8.3", "8.4"]
+        laravel: ["12", "13"]
         include:
-          - laravel: '12'
-            testbench: '^10.0'
-          - laravel: '13'
-            testbench: '^11.0'
+          - laravel: "12"
+            testbench: "^10.0"
+          - laravel: "13"
+            testbench: "^11.0"
         exclude:
           # Laravel 13 requires PHP 8.4 or newer.
-          - php: '8.3'
-            laravel: '13'
+          - php: "8.3"
+            laravel: "13"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
@@ -53,6 +53,11 @@ jobs:
             "orchestra/testbench:${{ matrix.testbench }}"
           composer update --no-interaction --prefer-dist --with-all-dependencies
 
+      # The test keystore is generated rather than committed, so it has to be
+      # built here. Without it every test errors on a missing fixture.
+      - name: Generate test key material
+        run: php tests/Fixtures/keys/generate.php
+
       - name: Run tests
         run: vendor/bin/phpunit --colors=always
 
@@ -61,12 +66,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: "8.4"
           extensions: openssl, mbstring, json
           coverage: none
 
@@ -83,12 +88,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: "8.4"
           extensions: openssl, mbstring, json
           coverage: none
 
@@ -103,12 +108,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: "8.4"
           extensions: openssl
           coverage: none
 

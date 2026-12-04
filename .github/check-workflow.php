@@ -12,58 +12,58 @@ declare(strict_types=1);
  * Usage: php .github/check-workflow.php
  */
 
-$path = __DIR__.'/workflows/ci.yml';
+$path = __DIR__ . '/workflows/ci.yml';
 
 if (! is_file($path)) {
-    fwrite(STDERR, "Missing {$path}\n");
-    exit(1);
+  fwrite(STDERR, "Missing {$path}\n");
+  exit(1);
 }
 
 $lines = file($path, FILE_IGNORE_NEW_LINES);
 
 if ($lines === false) {
-    fwrite(STDERR, "Unreadable {$path}\n");
-    exit(1);
+  fwrite(STDERR, "Unreadable {$path}\n");
+  exit(1);
 }
 
 $problems = [];
 
 foreach ($lines as $index => $line) {
-    $number = $index + 1;
+  $number = $index + 1;
 
-    if (str_contains($line, "\t")) {
-        $problems[] = "line {$number}: contains a literal tab (YAML forbids tabs for indentation)";
-    }
+  if (str_contains($line, "\t")) {
+    $problems[] = "line {$number}: contains a literal tab (YAML forbids tabs for indentation)";
+  }
 
-    $trimmed = ltrim($line);
+  $trimmed = ltrim($line);
 
-    if ($trimmed === '' || str_starts_with($trimmed, '#')) {
-        continue;
-    }
+  if ($trimmed === '' || str_starts_with($trimmed, '#')) {
+    continue;
+  }
 
-    // An odd number of double quotes on a scalar usually means a runaway string.
-    if (substr_count($line, '"') % 2 !== 0) {
-        $problems[] = "line {$number}: unbalanced double quotes";
-    }
+  // An odd number of double quotes on a scalar usually means a runaway string.
+  if (substr_count($line, '"') % 2 !== 0) {
+    $problems[] = "line {$number}: unbalanced double quotes";
+  }
 }
 
 // A workflow must declare at least one job, and `on:` must be present.
 $body = implode("\n", $lines);
 
 foreach (['on:', 'jobs:'] as $required) {
-    if (! preg_match('/^'.$required.'/m', $body)) {
-        $problems[] = "missing top-level `{$required}` key";
-    }
+  if (! preg_match('/^' . $required . '/m', $body)) {
+    $problems[] = "missing top-level `{$required}` key";
+  }
 }
 
 if ($problems !== []) {
-    fwrite(STDERR, "Workflow problems:\n");
+  fwrite(STDERR, "Workflow problems:\n");
 
-    foreach ($problems as $problem) {
-        fwrite(STDERR, "  - {$problem}\n");
-    }
+  foreach ($problems as $problem) {
+    fwrite(STDERR, "  - {$problem}\n");
+  }
 
-    exit(1);
+  exit(1);
 }
 
 printf("Workflow looks well-formed: %s (%d lines)\n", $path, count($lines));

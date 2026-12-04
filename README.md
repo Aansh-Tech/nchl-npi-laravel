@@ -9,10 +9,10 @@ string".
 
 ## Requirements
 
-| | |
-|---|---|
-| PHP | 8.3 or 8.4 |
-| Laravel | 12 or 13 |
+|             |                                          |
+| ----------- | ---------------------------------------- |
+| PHP         | 8.3 or 8.4                               |
+| Laravel     | 12 or 13                                 |
 | ext-openssl | required (PKCS#12 keystore, RSA signing) |
 
 Laravel 11 is not supported: it is end of life and its releases are blocked by
@@ -21,11 +21,11 @@ published security advisories.
 ## Why this package
 
 - **The auth flow the spec actually describes.** NPI's password grant returns an
-  access token *and* a refresh token, then tells you to discard the access token
+  access token _and_ a refresh token, then tells you to discard the access token
   and mint a fresh one from the refresh token. The cache therefore holds the
   **refresh** token. Getting this wrong is the most common NPI integration bug.
 - **Signature strings, not body hashes.** NCHL re-derives a comma-joined field
-  list from the request and verifies the RSA signature over *that string*. Each
+  list from the request and verifies the RSA signature over _that string_. Each
   endpoint has its own field order. Every builder is asserted byte-for-byte
   against the specification's own worked examples.
 - **`999` is not a failure.** A credit status of `999` means NPI does not know
@@ -208,25 +208,25 @@ NchlNpi::connection('payroll')->payments()->postNonRealTime($batch, $txns);
 
 `PaymentState` folds the debit and credit legs into one word:
 
-| Debit | Credit | State | Retry? |
-|---|---|---|---|
-| `000` | `000` (RT) / `ACSC` (NRT) | `completed` | — |
-| `000` | `999` | `timely_unknown` | **no** — reconcile |
-| `000` | `1000` / `RJCT` | `reversal_pending` | **no** — NCHL reverses |
-| `1000` / `1001` | — | `failed` | yes |
-| `ENTR` / `DEFER` | — | `pending` | no — wait |
+| Debit            | Credit                    | State              | Retry?                 |
+| ---------------- | ------------------------- | ------------------ | ---------------------- |
+| `000`            | `000` (RT) / `ACSC` (NRT) | `completed`        | —                      |
+| `000`            | `999`                     | `timely_unknown`   | **no** — reconcile     |
+| `000`            | `1000` / `RJCT`           | `reversal_pending` | **no** — NCHL reverses |
+| `1000` / `1001`  | —                         | `failed`           | yes                    |
+| `ENTR` / `DEFER` | —                         | `pending`          | no — wait              |
 
 The raw codes stay available on `TransferResult::$debit` and `::$credit`.
 
 ## What is implemented
 
-| Area | Status |
-|---|---|
-| OAuth2 auth, PKCS#12 signing | done |
-| Account validation, balance, statement | done |
-| `postcipsbatch`, `postnchlipsbatch`, reporting | done |
-| Master data (banks, branches, charges, caps) | done |
-| Billers (categories, journey, lodge, confirm, creditor status) | done |
+| Area                                                                     | Status  |
+| ------------------------------------------------------------------------ | ------- |
+| OAuth2 auth, PKCS#12 signing                                             | done    |
+| Account validation, balance, statement                                   | done    |
+| `postcipsbatch`, `postnchlipsbatch`, reporting                           | done    |
+| Master data (banks, branches, charges, caps)                             | done    |
+| Billers (categories, journey, lodge, confirm, creditor status)           | done    |
 | VPA, Billers Gateway (JWS+JWE), R2P webhooks, e-mandate, settlement, NFC | planned |
 
 ## Testing

@@ -42,223 +42,223 @@ use Psr\Log\LoggerInterface;
  */
 final class NchlNpiManager
 {
-    /** @var array<string, NchlNpiClient> */
-    private array $clients = [];
+  /** @var array<string, NchlNpiClient> */
+  private array $clients = [];
 
-    /** @var array<string, object> */
-    private array $domains = [];
+  /** @var array<string, object> */
+  private array $domains = [];
 
-    public function __construct(
-        private readonly Container $container,
-        private readonly CacheFactory $cache,
-        private readonly LoggerInterface $logger,
-        private readonly SignatureSigner $signer,
-        private readonly ResponseDecoder $decoder,
-        private readonly ?ReferenceStore $references = null,
-    ) {}
+  public function __construct(
+    private readonly Container $container,
+    private readonly CacheFactory $cache,
+    private readonly LoggerInterface $logger,
+    private readonly SignatureSigner $signer,
+    private readonly ResponseDecoder $decoder,
+    private readonly ?ReferenceStore $references = null,
+  ) {}
 
-    public function client(?string $connection = null): NchlNpiClient
-    {
-        $name = $connection ?? $this->defaultConnection();
+  public function client(?string $connection = null): NchlNpiClient
+  {
+    $name = $connection ?? $this->defaultConnection();
 
-        return $this->clients[$name] ??= $this->build($name);
+    return $this->clients[$name] ??= $this->build($name);
+  }
+
+  public function connection(?string $connection = null): NchlNpiClient
+  {
+    return $this->client($connection);
+  }
+
+  public function defaultConnection(): string
+  {
+    return $this->connectionProvider()->defaultName();
+  }
+
+  /**
+   * @return list<string>
+   */
+  public function connections(): array
+  {
+    return array_values(array_map(
+      static fn(array $connection): string => $connection['name'],
+      $this->connectionProvider()->all(),
+    ));
+  }
+
+  public function forget(?string $connection = null): void
+  {
+    $name = $connection ?? $this->defaultConnection();
+    $client = $this->clients[$name] ?? $this->build($name);
+
+    $client->forget();
+    $this->connectionProvider()->flush($name);
+
+    unset($this->clients[$name], $this->domains[$name]);
+  }
+
+  /**
+   * Domain proxies resolve against the default connection.
+   */
+  public function payments(?string $connection = null): Payments
+  {
+    return $this->domain(Payments::class, $connection);
+  }
+
+  public function accounts(?string $connection = null): Accounts
+  {
+    return $this->domain(Accounts::class, $connection);
+  }
+
+  public function reports(?string $connection = null): Reports
+  {
+    return $this->domain(Reports::class, $connection);
+  }
+
+  public function directory(?string $connection = null): Directory
+  {
+    return $this->domain(Directory::class, $connection);
+  }
+
+  public function billers(?string $connection = null): Billers
+  {
+    return $this->domain(Billers::class, $connection);
+  }
+
+  /**
+   * Resolve a domain object for a connection, memoised per connection so
+   * repeated calls inside one request are free.
+   *
+   * @template T of object
+   *
+   * @param  class-string<T>  $class
+   * @return T
+   */
+  public function domain(string $class, ?string $connection = null): object
+  {
+    $client = $this->client($connection);
+    $key = $client->config->name . '|' . $class;
+
+    if (isset($this->domains[$key])) {
+      /** @var T $cached */
+      $cached = $this->domains[$key];
+
+      return $cached;
     }
 
-    public function connection(?string $connection = null): NchlNpiClient
-    {
-        return $this->client($connection);
+    /** @var T $domain */
+    $domain = $this->container->make($class, ['client' => $client]);
+
+    return $this->domains[$key] = $domain;
+  }
+
+  /**
+   * @param  array<int, mixed>  $arguments
+   */
+  public function __call(string $method, array $arguments): mixed
+  {
+    return $this->client()->{$method}(...$arguments);
+  }
+
+  /**
+   * The resolved config. With no argument, the default connection's.
+   */
+  public function config(?string $connection = null): ConnectionConfig
+  {
+    return $this->client($connection)->config();
+  }
+
+  /**
+   * @internal
+   */
+  public function resolveConfig(string $name): ConnectionConfig
+  {
+    $config = $this->connectionProvider()->find($name);
+
+    if ($config === null) {
+      $connections = config('nchl-npi.connections', []);
+      $config = is_array($connections) ? ($connections[$name] ?? null) : null;
     }
 
-    public function defaultConnection(): string
-    {
-        return $this->connectionProvider()->defaultName();
+    if (! is_array($config)) {
+      throw new ConfigurationException("NPI connection [{$name}] is not configured.");
     }
 
-    /**
-     * @return list<string>
-     */
-    public function connections(): array
-    {
-        return array_values(array_map(
-            static fn (array $connection): string => $connection['name'],
-            $this->connectionProvider()->all(),
-        ));
+    $config = Cast::asStringMap($config);
+
+    NpiBaseUrl::validate(Cast::asString($config['base_url'] ?? null), $name);
+
+    return ConnectionConfig::fromArray($name, $config);
+  }
+
+  private function connectionProvider(): ConnectionProvider
+  {
+    $providerClass = config('nchl-npi.provider');
+
+    if (is_string($providerClass) && $providerClass !== '') {
+      $provider = $this->container->make($providerClass);
+
+      if (! $provider instanceof ConnectionProvider) {
+        throw new ConfigurationException('The configured NPI provider must implement ConnectionProvider.');
+      }
+
+      return $provider;
     }
 
-    public function forget(?string $connection = null): void
-    {
-        $name = $connection ?? $this->defaultConnection();
-        $client = $this->clients[$name] ?? $this->build($name);
+    $driver = config('nchl-npi.driver', 'config');
 
-        $client->forget();
-        $this->connectionProvider()->flush($name);
-
-        unset($this->clients[$name], $this->domains[$name]);
+    if ($driver === 'config') {
+      return $this->container->make(ConfigConnectionProvider::class);
     }
 
-    /**
-     * Domain proxies resolve against the default connection.
-     */
-    public function payments(?string $connection = null): Payments
-    {
-        return $this->domain(Payments::class, $connection);
+    if ($this->container->bound(ConnectionProvider::class)) {
+      $provider = $this->container->make(ConnectionProvider::class);
+
+      if ($provider instanceof ConnectionProvider) {
+        return $provider;
+      }
     }
 
-    public function accounts(?string $connection = null): Accounts
-    {
-        return $this->domain(Accounts::class, $connection);
+    throw new ConfigurationException('The configured NPI connection provider is not available.');
+  }
+
+  private function build(string $name): NchlNpiClient
+  {
+    $config = $this->resolveConfig($name);
+
+    $transport = new HttpTransport(
+      factoryFactory: fn(): Factory => $this->httpFactory(),
+      logger: $this->logger,
+    );
+
+    return new NchlNpiClient(
+      config: $config,
+      transport: $transport,
+      tokens: new TokenProvider($transport, $this->decoder, $this->cache),
+      signer: $this->signer,
+      decoder: $this->decoder,
+      references: $this->referenceStore($config),
+    );
+  }
+
+  private function referenceStore(ConnectionConfig $config): ReferenceStore
+  {
+    if ($this->references !== null) {
+      return $this->references;
     }
 
-    public function reports(?string $connection = null): Reports
-    {
-        return $this->domain(Reports::class, $connection);
+    return new CacheReferenceStore($this->cache, $config->referenceCacheStore);
+  }
+
+  private function httpFactory(): Factory
+  {
+    if ($this->container->bound(Factory::class)) {
+      $factory = $this->container->make(Factory::class);
+
+      if ($factory instanceof Factory) {
+        return $factory;
+      }
     }
 
-    public function directory(?string $connection = null): Directory
-    {
-        return $this->domain(Directory::class, $connection);
-    }
-
-    public function billers(?string $connection = null): Billers
-    {
-        return $this->domain(Billers::class, $connection);
-    }
-
-    /**
-     * Resolve a domain object for a connection, memoised per connection so
-     * repeated calls inside one request are free.
-     *
-     * @template T of object
-     *
-     * @param  class-string<T>  $class
-     * @return T
-     */
-    public function domain(string $class, ?string $connection = null): object
-    {
-        $client = $this->client($connection);
-        $key = $client->config->name.'|'.$class;
-
-        if (isset($this->domains[$key])) {
-            /** @var T $cached */
-            $cached = $this->domains[$key];
-
-            return $cached;
-        }
-
-        /** @var T $domain */
-        $domain = $this->container->make($class, ['client' => $client]);
-
-        return $this->domains[$key] = $domain;
-    }
-
-    /**
-     * @param  array<int, mixed>  $arguments
-     */
-    public function __call(string $method, array $arguments): mixed
-    {
-        return $this->client()->{$method}(...$arguments);
-    }
-
-    /**
-     * The resolved config. With no argument, the default connection's.
-     */
-    public function config(?string $connection = null): ConnectionConfig
-    {
-        return $this->client($connection)->config();
-    }
-
-    /**
-     * @internal
-     */
-    public function resolveConfig(string $name): ConnectionConfig
-    {
-        $config = $this->connectionProvider()->find($name);
-
-        if ($config === null) {
-            $connections = config('nchl-npi.connections', []);
-            $config = is_array($connections) ? ($connections[$name] ?? null) : null;
-        }
-
-        if (! is_array($config)) {
-            throw new ConfigurationException("NPI connection [{$name}] is not configured.");
-        }
-
-        $config = Cast::asStringMap($config);
-
-        NpiBaseUrl::validate(Cast::asString($config['base_url'] ?? null), $name);
-
-        return ConnectionConfig::fromArray($name, $config);
-    }
-
-    private function connectionProvider(): ConnectionProvider
-    {
-        $providerClass = config('nchl-npi.provider');
-
-        if (is_string($providerClass) && $providerClass !== '') {
-            $provider = $this->container->make($providerClass);
-
-            if (! $provider instanceof ConnectionProvider) {
-                throw new ConfigurationException('The configured NPI provider must implement ConnectionProvider.');
-            }
-
-            return $provider;
-        }
-
-        $driver = config('nchl-npi.driver', 'config');
-
-        if ($driver === 'config') {
-            return $this->container->make(ConfigConnectionProvider::class);
-        }
-
-        if ($this->container->bound(ConnectionProvider::class)) {
-            $provider = $this->container->make(ConnectionProvider::class);
-
-            if ($provider instanceof ConnectionProvider) {
-                return $provider;
-            }
-        }
-
-        throw new ConfigurationException('The configured NPI connection provider is not available.');
-    }
-
-    private function build(string $name): NchlNpiClient
-    {
-        $config = $this->resolveConfig($name);
-
-        $transport = new HttpTransport(
-            factoryFactory: fn (): Factory => $this->httpFactory(),
-            logger: $this->logger,
-        );
-
-        return new NchlNpiClient(
-            config: $config,
-            transport: $transport,
-            tokens: new TokenProvider($transport, $this->decoder, $this->cache),
-            signer: $this->signer,
-            decoder: $this->decoder,
-            references: $this->referenceStore($config),
-        );
-    }
-
-    private function referenceStore(ConnectionConfig $config): ReferenceStore
-    {
-        if ($this->references !== null) {
-            return $this->references;
-        }
-
-        return new CacheReferenceStore($this->cache, $config->referenceCacheStore);
-    }
-
-    private function httpFactory(): Factory
-    {
-        if ($this->container->bound(Factory::class)) {
-            $factory = $this->container->make(Factory::class);
-
-            if ($factory instanceof Factory) {
-                return $factory;
-            }
-        }
-
-        return new Factory;
-    }
+    return new Factory;
+  }
 }

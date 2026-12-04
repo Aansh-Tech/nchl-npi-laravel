@@ -35,7 +35,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   credit can never trigger a second debit.
 - Local duplicate-batch protection: a repeated `batchId` raises
   `DuplicateBatchException` before the request is sent, and NPI's own code `99`
-  maps to the same exception. Clean debit rejections are deliberately *not*
+  maps to the same exception. Clean debit rejections are deliberately _not_
   recorded, so a failed payment can be retried.
 - `NchlNpiException` hierarchy covering configuration, authentication, transport,
   field-level validation (`E007`, with `toValidationArray()`), duplicates and

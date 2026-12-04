@@ -1,6 +1,6 @@
 {
   "name": "aansh/nchl-npi-laravel",
-  "description": "Laravel client for the NCHL National Payment Interface (NPI): OAuth2 refresh-token auth, SHA256withRSA request signing, real-time and non-real-time transfers, VPA, billers, R2P, e-mandate and reporting.",
+  "description": "Laravel client for the NCHL National Payment Interface (NPI): OAuth2 refresh-token auth, SHA256withRSA request signing, account validation, real-time and non-real-time transfers, reporting, master data and biller payments.",
   "type": "library",
   "license": "MIT",
   "keywords": [

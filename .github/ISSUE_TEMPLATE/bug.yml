@@ -1,0 +1,66 @@
+---
+name: Bug report
+description: Something is not working as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not paste credentials, PFX passphrases, real account numbers,
+        tokens or NPI user ids.** Redact them before submitting.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Include the exception class and message if there is one.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: A failing test or a short script is ideal.
+      render: php
+    validations:
+      required: true
+
+  - type: input
+    id: package-version
+    attributes:
+      label: Package version
+      placeholder: 0.1.0
+    validations:
+      required: true
+
+  - type: input
+    id: php-laravel
+    attributes:
+      label: PHP and Laravel versions
+      placeholder: PHP 8.4.28, Laravel 13.45
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which area
+      options:
+        - Authentication / token refresh
+        - Signing / E003 INVALID TOKEN
+        - Transfers (postcipsbatch / postnchlipsbatch)
+        - Reporting
+        - Account validation / balance / statement
+        - Master data
+        - Billers
+        - Something else
+    validations:
+      required: true

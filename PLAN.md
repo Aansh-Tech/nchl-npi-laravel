@@ -13,15 +13,15 @@ debit/credit state pairs).
 **All phases are implemented.** This document is kept as the design record, not
 as a to-do list — see the table below for what exists.
 
-| Phase | Content | State |
-|---|---|---|
-| **P0** | Skeleton: config, transport, `KeyStore` (PKCS#12), `SignatureSigner`, `TokenProvider`, exceptions, `Money`, `nchl-npi:test` | **done** |
-| **P1** | Account validation / balance / statement, `postcipsbatch`, `postnchlipsbatch`, reporting, master data | **done** |
-| **P2** | VPA (participants, fetch account, pay, reporting) | **done** |
-| **P3** | Billers: categories, app journey, lodge, confirm, creditor status | **done** |
-| **P4** | Billers Gateway v2 (JWS+JWE token, `npiObject`, `confirmbillerpay`) | **done**, see limits |
-| **P5** | Inbound R2P webhooks + NCHL signature-verification middleware | **done** |
-| **P6** | E-mandate tokenization, net settlement, NFC, account statement | **done** |
+| Phase  | Content                                                                                                                     | State                |
+| ------ | --------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| **P0** | Skeleton: config, transport, `KeyStore` (PKCS#12), `SignatureSigner`, `TokenProvider`, exceptions, `Money`, `nchl-npi:test` | **done**             |
+| **P1** | Account validation / balance / statement, `postcipsbatch`, `postnchlipsbatch`, reporting, master data                       | **done**             |
+| **P2** | VPA (participants, fetch account, pay, reporting)                                                                           | **done**             |
+| **P3** | Billers: categories, app journey, lodge, confirm, creditor status                                                           | **done**             |
+| **P4** | Billers Gateway v2 (JWS+JWE token, `npiObject`, `confirmbillerpay`)                                                         | **done**, see limits |
+| **P5** | Inbound R2P webhooks + NCHL signature-verification middleware                                                               | **done**             |
+| **P6** | E-mandate tokenization, net settlement, NFC, account statement                                                              | **done**             |
 
 Current gates: 141 tests, PHPStan level max clean, Pint clean, CI green across
 PHP 8.3/8.4 × Laravel 12/13.
@@ -46,42 +46,42 @@ Four things carried forward from the build that are worth remembering:
 
 ## 1. Source material reviewed
 
-| Doc section | URL | Drives |
-|---|---|---|
-| Intro / NPI overview | `/docs/intro`, `/docs/category/-1-national-payment-interface` | Scope |
-| 1.1–1.3 Introduction, objectives | `/NPI/NPI_Specification/introduction` | Scope |
-| 2 Architecture (L2 VPN, block+network diagrams) | `/NPI/NPI_Specification/high_level_architecture` | Transport assumptions |
-| 3 Sample use cases | `/NPI/NPI_Specification/use_cases` | Personas |
-| 4 Security (VPN, IP whitelist, OAuth, account whitelisting, message signing) | `/NPI/NPI_Specification/security_features` | Auth + signing |
-| 5.1 Token access control (`/oauth/token`, password + refresh_token) | `/NPI/NPI_Specification/api_specifications` | `TokenProvider` |
-| 5.2 Digital signature (PFX, SHA256withRSA, base64, `token` tag) | same | `SignatureSigner` |
-| 5.3 Account validation `/api/validatebankaccount` | same | `Accounts` |
-| 5.4.1 Real-time `/api/postcipsbatch` | same | `Payments` |
-| 5.4.2 Non-real-time `/api/postnchlipsbatch` | same | `Payments` |
-| 5.5 Reporting APIs (by date / batch / instruction) | same | `Reports` |
-| 5.6 Other APIs (banks, branches, charges, balance, statement, caps) | same | `Directory`, `Accounts` |
-| 6 Response codes + debit/credit status tables | `/NPI/NPI_Specification/handling_of_response_codes` | `PaymentState` |
-| 7 VPA participants/account/pay/reporting | `/NPI/NPI_Specification/vpa_based_payment`, `/NPI/Vpa/*` | `Vpa` |
-| 8 Third-party net settlement `/psosettlement/v1/postbatch` | `/NPI/NPI_Specification/third_party_net_settlement` | `Settlement` |
-| 9.1 Event-based R2P | `/NPI/NPI_Specification/request_to_pay` | `R2p` |
-| 9.2 E-mandate / tokenization | same | `Tokenization` |
-| Billers: security, lodge, confirm, status, lodge-response map | `/NPI/NPI-Billers-Integration-Specifications/*` | `Billers` |
-| Billers Gateway v2: iframe/webview, JWS+JWE, confirm posting | `/NPI/NPI_Billers_Integration_Specificationsv2/*` | `BillersGateway` |
-| NFC create/void/report/session | `/NPI/nfc/nfc Payment API Documen` | `Nfc` |
+| Doc section                                                                  | URL                                                           | Drives                  |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------- | ----------------------- |
+| Intro / NPI overview                                                         | `/docs/intro`, `/docs/category/-1-national-payment-interface` | Scope                   |
+| 1.1–1.3 Introduction, objectives                                             | `/NPI/NPI_Specification/introduction`                         | Scope                   |
+| 2 Architecture (L2 VPN, block+network diagrams)                              | `/NPI/NPI_Specification/high_level_architecture`              | Transport assumptions   |
+| 3 Sample use cases                                                           | `/NPI/NPI_Specification/use_cases`                            | Personas                |
+| 4 Security (VPN, IP whitelist, OAuth, account whitelisting, message signing) | `/NPI/NPI_Specification/security_features`                    | Auth + signing          |
+| 5.1 Token access control (`/oauth/token`, password + refresh_token)          | `/NPI/NPI_Specification/api_specifications`                   | `TokenProvider`         |
+| 5.2 Digital signature (PFX, SHA256withRSA, base64, `token` tag)              | same                                                          | `SignatureSigner`       |
+| 5.3 Account validation `/api/validatebankaccount`                            | same                                                          | `Accounts`              |
+| 5.4.1 Real-time `/api/postcipsbatch`                                         | same                                                          | `Payments`              |
+| 5.4.2 Non-real-time `/api/postnchlipsbatch`                                  | same                                                          | `Payments`              |
+| 5.5 Reporting APIs (by date / batch / instruction)                           | same                                                          | `Reports`               |
+| 5.6 Other APIs (banks, branches, charges, balance, statement, caps)          | same                                                          | `Directory`, `Accounts` |
+| 6 Response codes + debit/credit status tables                                | `/NPI/NPI_Specification/handling_of_response_codes`           | `PaymentState`          |
+| 7 VPA participants/account/pay/reporting                                     | `/NPI/NPI_Specification/vpa_based_payment`, `/NPI/Vpa/*`      | `Vpa`                   |
+| 8 Third-party net settlement `/psosettlement/v1/postbatch`                   | `/NPI/NPI_Specification/third_party_net_settlement`           | `Settlement`            |
+| 9.1 Event-based R2P                                                          | `/NPI/NPI_Specification/request_to_pay`                       | `R2p`                   |
+| 9.2 E-mandate / tokenization                                                 | same                                                          | `Tokenization`          |
+| Billers: security, lodge, confirm, status, lodge-response map                | `/NPI/NPI-Billers-Integration-Specifications/*`               | `Billers`               |
+| Billers Gateway v2: iframe/webview, JWS+JWE, confirm posting                 | `/NPI/NPI_Billers_Integration_Specificationsv2/*`             | `BillersGateway`        |
+| NFC create/void/report/session                                               | `/NPI/nfc/nfc Payment API Documen`                            | `Nfc`                   |
 
 ---
 
 ## 2. Where NPI differs from Fonepay (the whole point of the plan)
 
-| Concern | Fonepay | NPI | Consequence |
-|---|---|---|---|
-| Auth | single merchant token, `login` endpoint | `password` grant → **access + refresh pair**; doc says *do not use* the access token from step 1, mint a new one from the refresh token | `TokenProvider` stores **refresh** token, derives short-lived access tokens (300s), handles `401` → re-mint, `400` → re-do password grant |
-| Signature | `Signature(body)` header over raw JSON | **field-concatenated token string**, different per endpoint, inserted as body `"token"` | one `TokenString` builder per endpoint + one signer; the old signer shape does not survive |
-| Key material | PEM (private + public) | **`.pfx` / `.p12` + password** for signing; NCHL CA chain for verification | `openssl_pkcs12_read()`; `KeyStore` abstraction |
-| Result model | one `paymentStatus` string | `responseResult.responseCode` + `debitStatus` + `creditStatus`, and success is *credit ∈ {000, 999, DEFER}* (RT) or `ACSC` (NRT) | `TransferResult` with two state facets; `999` must never be reported as failure |
-| Money | `Money` minor units | `BigDecimal(14,2)` batch / `(13,2)` txn | reuse `Money`, add scale guard per field |
-| Idempotency | `referenceLabel`, 409 on duplicate | `batchId` / `instructionId` / `endToEndId`, code `99` duplicate batch | `ReferenceStore` keyed by batch+instruction |
-| Surface | 4 operations | ~50 endpoints across 8 domains | sub-clients, phased delivery |
+| Concern      | Fonepay                                 | NPI                                                                                                                                     | Consequence                                                                                                                               |
+| ------------ | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth         | single merchant token, `login` endpoint | `password` grant → **access + refresh pair**; doc says _do not use_ the access token from step 1, mint a new one from the refresh token | `TokenProvider` stores **refresh** token, derives short-lived access tokens (300s), handles `401` → re-mint, `400` → re-do password grant |
+| Signature    | `Signature(body)` header over raw JSON  | **field-concatenated token string**, different per endpoint, inserted as body `"token"`                                                 | one `TokenString` builder per endpoint + one signer; the old signer shape does not survive                                                |
+| Key material | PEM (private + public)                  | **`.pfx` / `.p12` + password** for signing; NCHL CA chain for verification                                                              | `openssl_pkcs12_read()`; `KeyStore` abstraction                                                                                           |
+| Result model | one `paymentStatus` string              | `responseResult.responseCode` + `debitStatus` + `creditStatus`, and success is _credit ∈ {000, 999, DEFER}_ (RT) or `ACSC` (NRT)        | `TransferResult` with two state facets; `999` must never be reported as failure                                                           |
+| Money        | `Money` minor units                     | `BigDecimal(14,2)` batch / `(13,2)` txn                                                                                                 | reuse `Money`, add scale guard per field                                                                                                  |
+| Idempotency  | `referenceLabel`, 409 on duplicate      | `batchId` / `instructionId` / `endToEndId`, code `99` duplicate batch                                                                   | `ReferenceStore` keyed by batch+instruction                                                                                               |
+| Surface      | 4 operations                            | ~50 endpoints across 8 domains                                                                                                          | sub-clients, phased delivery                                                                                                              |
 
 ---
 
@@ -207,11 +207,11 @@ password grant  →  access(300s) + refresh(12h)      [access token discarded pe
 refresh grant   →  access(300s)                      [this is the usable token]
 ```
 
-* Cache holds the **refresh token**, not the access token.
-* Access token cached separately with `ttl = expiresIn - margin`.
-* `401` from any call → mint once, retry once (single-flight via cache lock).
-* `400` on refresh → fall back to a full password grant, cache the new refresh token.
-* Mirrors fonepay's `withLock()` so a fan-out of concurrent requests costs one login.
+- Cache holds the **refresh token**, not the access token.
+- Access token cached separately with `ttl = expiresIn - margin`.
+- `401` from any call → mint once, retry once (single-flight via cache lock).
+- `400` on refresh → fall back to a full password grant, cache the new refresh token.
+- Mirrors fonepay's `withLock()` so a fan-out of concurrent requests costs one login.
 
 ### 5.2 Signature — the highest-risk area
 
@@ -232,7 +232,7 @@ Design rules:
 
 1. **One builder class per endpoint** in `Client/Operations/*`. No generic
    "concat everything" helper — the field orderings differ in substance (postcipsbatch
-   has no `id`; the Billers-gateway RT confirm string *does*), and a generic builder
+   has no `id`; the Billers-gateway RT confirm string _does_), and a generic builder
    would silently produce wrong tokens.
 2. `TokenString` is an immutable value object; `->sign($keyStore)` returns base64 RSA
    signature. The signed string is asserted in tests against the doc's literal examples.
@@ -240,7 +240,7 @@ Design rules:
    `getbanklist`, `getbranchlist`, `balance` etc. carry no `token` field — the
    endpoint registry records `signed: true|false`.
 4. **Signed string ≠ sent bytes.** NCHL re-derives the string server-side, so the
-   canonical string is built from the *typed* request objects, and the same objects
+   canonical string is built from the _typed_ request objects, and the same objects
    produce the JSON. One source of truth prevents drift.
 5. `openssl_pkcs12_read()` + password → private key; NCHL root/issuer CA bundled for
    verifying inbound payloads (`R2p`, mandate cancellation, Billers gateway).
@@ -272,10 +272,10 @@ the most common integration bug.
 
 Ported from fonepay verbatim, with three additions:
 
-* retry only on `429/502/503/504` + connection errors, and only when `idempotent`
+- retry only on `429/502/503/504` + connection errors, and only when `idempotent`
   (`postcipsbatch` is **not** retried — a retry is a second debit);
-* `503`+`E007` are treated as business responses, not transport failures;
-* request/response debug logging redacts `token`, `username`, `password`, account numbers.
+- `503`+`E007` are treated as business responses, not transport failures;
+- request/response debug logging redacts `token`, `username`, `password`, account numbers.
 
 ### 5.5 Config
 
@@ -333,15 +333,15 @@ mapped to the same exception. This is the NPI equivalent of fonepay's
 
 ## 6. Phasing
 
-| Phase | Content | Exit criteria |
-|---|---|---|
-| **P0** | Skeleton: composer, provider, config, `ConnectionConfig`, transport, decoder, exceptions, `Money`, `KeyStore`, `SignatureSigner`, `TokenProvider`, `TestConnectionCommand` | password→refresh→access cycle verified against sandbox; PFX loads; `pint` + `phpstan max` green |
-| **P1 (MVP)** | Account validation, `postcipsbatch`, `postnchlipsbatch`, reporting by date/batch/instruction, bank/branch/charge lists, balance enquiry | an RT and an NRT transfer posted end-to-end; every token string unit-tested against the doc |
-| **P2** | VPA (participants, fetch account, pay, reporting) | VPA transfer + masked-name confirmation flow |
-| **P3** | Billers API (categories, app journey, lodge, confirm, creditor status, per-service response map) | Traffic-fine sample from the doc reproduces lodge → confirm → status |
-| **P4** | Inbound R2P webhooks (payer/payee/mandate-cancel) + NCHL signature verification middleware | forged payload rejected; valid payload maps to typed events |
-| **P5** | Billers Gateway v2 (JWS+JWE token, `npiObject` decode, `confirmbillerpay`) | iframe params generated; signed/encrypted token verifies |
-| **P6** | E-mandate tokenization, net settlement, NFC, account statement | each behind its own sub-client, opt-in |
+| Phase        | Content                                                                                                                                                                    | Exit criteria                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| **P0**       | Skeleton: composer, provider, config, `ConnectionConfig`, transport, decoder, exceptions, `Money`, `KeyStore`, `SignatureSigner`, `TokenProvider`, `TestConnectionCommand` | password→refresh→access cycle verified against sandbox; PFX loads; `pint` + `phpstan max` green |
+| **P1 (MVP)** | Account validation, `postcipsbatch`, `postnchlipsbatch`, reporting by date/batch/instruction, bank/branch/charge lists, balance enquiry                                    | an RT and an NRT transfer posted end-to-end; every token string unit-tested against the doc     |
+| **P2**       | VPA (participants, fetch account, pay, reporting)                                                                                                                          | VPA transfer + masked-name confirmation flow                                                    |
+| **P3**       | Billers API (categories, app journey, lodge, confirm, creditor status, per-service response map)                                                                           | Traffic-fine sample from the doc reproduces lodge → confirm → status                            |
+| **P4**       | Inbound R2P webhooks (payer/payee/mandate-cancel) + NCHL signature verification middleware                                                                                 | forged payload rejected; valid payload maps to typed events                                     |
+| **P5**       | Billers Gateway v2 (JWS+JWE token, `npiObject` decode, `confirmbillerpay`)                                                                                                 | iframe params generated; signed/encrypted token verifies                                        |
+| **P6**       | E-mandate tokenization, net settlement, NFC, account statement                                                                                                             | each behind its own sub-client, opt-in                                                          |
 
 Rationale for the split: P0–P1 is the 20% that every member needs and covers 100% of
 the signature surface that is easy to get wrong. P2–P6 are independently shippable and
@@ -375,14 +375,14 @@ and at least one live sandbox smoke test recorded in `CHANGELOG.md`.
 
 ## 8. Decisions (settled 2026-12-04)
 
-| # | Question | Decision | Consequence |
-|---|---|---|---|
-| 1 | Package name | `aansh/nchl-npi-laravel`, `Aansh\NchlNpi` | §3 identity |
-| 2 | Sandbox access | **None yet** — build against fixtures, validate when NCHL issues credentials | every endpoint needs a doc-derived JSON fixture; no test may require the network |
-| 3 | `postcipsbatch` trailing `;` | **Config flag**, default comma-only | `signature.semicolon_terminator => false`; flip to `true` if sandbox returns `E003 INVALID TOKEN` |
-| 4 | Laravel 11 | **Excluded** — 12/13 only, matching fonepay-laravel | composer constraint + CI matrix |
-| 5 | Surfaces | **All of them** — P1→P6 all queued | phase order below |
-| 6 | Account statement | **Keep, P6** | opt-in sub-client, no guarantee of per-bank availability |
+| #   | Question                     | Decision                                                                     | Consequence                                                                                       |
+| --- | ---------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 1   | Package name                 | `aansh/nchl-npi-laravel`, `Aansh\NchlNpi`                                    | §3 identity                                                                                       |
+| 2   | Sandbox access               | **None yet** — build against fixtures, validate when NCHL issues credentials | every endpoint needs a doc-derived JSON fixture; no test may require the network                  |
+| 3   | `postcipsbatch` trailing `;` | **Config flag**, default comma-only                                          | `signature.semicolon_terminator => false`; flip to `true` if sandbox returns `E003 INVALID TOKEN` |
+| 4   | Laravel 11                   | **Excluded** — 12/13 only, matching fonepay-laravel                          | composer constraint + CI matrix                                                                   |
+| 5   | Surfaces                     | **All of them** — P1→P6 all queued                                           | phase order below                                                                                 |
+| 6   | Account statement            | **Keep, P6**                                                                 | opt-in sub-client, no guarantee of per-bank availability                                          |
 
 ### Consequence of "no sandbox"
 
@@ -400,15 +400,15 @@ Because nothing can be verified against a live host, three rules become load-bea
 
 ### Revised phase order
 
-| Phase | Content | Blocked on |
-|---|---|---|
-| **P0** | Skeleton, config, transport, `KeyStore`, `SignatureSigner`, `TokenProvider` | — |
-| **P1** | Account validation, `postcipsbatch`, `postnchlipsbatch`, reporting, master data, balance | — |
-| **P2** | VPA (participants, fetch account, pay, reporting) | — |
-| **P3** | Billers (categories, app journey, lodge, confirm, creditor status) | — |
-| **P4** | Billers Gateway v2 (JWS+JWE, `npiObject`, `confirmbillerpay`) | P3 (shares biller payloads) |
-| **P5** | Inbound R2P webhooks + signature-verification middleware | P0 (needs CA chain) |
-| **P6** | E-mandate tokenization, net settlement, NFC, account statement | — |
+| Phase  | Content                                                                                  | Blocked on                  |
+| ------ | ---------------------------------------------------------------------------------------- | --------------------------- |
+| **P0** | Skeleton, config, transport, `KeyStore`, `SignatureSigner`, `TokenProvider`              | —                           |
+| **P1** | Account validation, `postcipsbatch`, `postnchlipsbatch`, reporting, master data, balance | —                           |
+| **P2** | VPA (participants, fetch account, pay, reporting)                                        | —                           |
+| **P3** | Billers (categories, app journey, lodge, confirm, creditor status)                       | —                           |
+| **P4** | Billers Gateway v2 (JWS+JWE, `npiObject`, `confirmbillerpay`)                            | P3 (shares biller payloads) |
+| **P5** | Inbound R2P webhooks + signature-verification middleware                                 | P0 (needs CA chain)         |
+| **P6** | E-mandate tokenization, net settlement, NFC, account statement                           | —                           |
 
 P4 moved ahead of the old P4/P5 split because the Billers Gateway reuses the P3
 payloads, and the R2P webhooks are the only phase that needs inbound CA verification

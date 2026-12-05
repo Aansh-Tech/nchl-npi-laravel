@@ -16,3 +16,4 @@ tests/Fixtures/keys/private.pem
 tests/Fixtures/keys/public.pem
 tests/Fixtures/keys/cert.pem
 tests/Fixtures/keys/keystore.p12
+.commitmsg.txt

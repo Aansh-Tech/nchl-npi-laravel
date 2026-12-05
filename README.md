@@ -312,19 +312,19 @@ misleading. `php run-gates.php` runs all three and reports real exit codes.
 Eleven domains, reachable from the facade, the manager, or
 `NchlNpi::connection($name)->...`:
 
-| Domain                 | Facade accessor         | Covers                                                    |
-| ---------------------- | ----------------------- | --------------------------------------------------------- |
-| `Payments`             | `payments()`            | `postcipsbatch`, `postnchlipsbatch`, transaction status    |
-| `Accounts`             | `accounts()`            | validation, balance enquiry, account statement             |
-| `Reports`              | `reports()`             | reporting by date, batch id, instruction id                |
-| `Directory`            | `directory()`           | banks, branches, charges, debit caps, member accounts       |
-| `Billers`              | `billers()`             | categories, app journey, lodge, confirm, creditor status    |
-| `BillersGateway`       | `billersGateway()`      | iframe/webview session, JWS+JWE token, `confirmbillerpay`   |
-| `Vpa`                  | `vpa()`                 | participants, fetch account, pay, VPA reporting             |
-| `R2p`                  | `r2p()`                 | participants, request to pay, payer payment                 |
-| `Tokenization`         | `tokenization()`        | e-mandate authorise, stage, request, cancel, renew, verify  |
-| `Settlement`           | `settlement()`          | third-party net settlement (`/psosettlement/v1/postbatch`)   |
-| `Nfc`                  | `nfc()`                 | NFC create, void, transaction report, settled sessions      |
+| Domain           | Facade accessor    | Covers                                                     |
+| ---------------- | ------------------ | ---------------------------------------------------------- |
+| `Payments`       | `payments()`       | `postcipsbatch`, `postnchlipsbatch`, transaction status    |
+| `Accounts`       | `accounts()`       | validation, balance enquiry, account statement             |
+| `Reports`        | `reports()`        | reporting by date, batch id, instruction id                |
+| `Directory`      | `directory()`      | banks, branches, charges, debit caps, member accounts      |
+| `Billers`        | `billers()`        | categories, app journey, lodge, confirm, creditor status   |
+| `BillersGateway` | `billersGateway()` | iframe/webview session, JWS+JWE token, `confirmbillerpay`  |
+| `Vpa`            | `vpa()`            | participants, fetch account, pay, VPA reporting            |
+| `R2p`            | `r2p()`            | participants, request to pay, payer payment                |
+| `Tokenization`   | `tokenization()`   | e-mandate authorise, stage, request, cancel, renew, verify |
+| `Settlement`     | `settlement()`     | third-party net settlement (`/psosettlement/v1/postbatch`) |
+| `Nfc`            | `nfc()`            | NFC create, void, transaction report, settled sessions     |
 
 Inbound NPI calls (Request-to-Pay, mandate cancellation) are handled by opt-in
 routes, off by default:
@@ -362,8 +362,8 @@ NCHL, stated plainly:
   the `BillersGateway` constructor.
 - **`NCHL_NPI_TOKEN_SEMICOLON`.** The specification prose puts a stray `;` after
   the transaction amount in the `postcipsbatch` token string; its only worked
-example omits it. The default follows the example. Flip the flag if the sandbox
-answers `E003 INVALID TOKEN`.
+  example omits it. The default follows the example. Flip the flag if the sandbox
+  answers `E003 INVALID TOKEN`.
 - **No live sandbox was available during development.** Every signed endpoint is
   asserted against the specification's literal example strings, and behaviour is
   covered by fixtures. The first live run is `php artisan nchl-npi:test`.

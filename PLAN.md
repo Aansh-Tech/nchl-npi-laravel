@@ -10,24 +10,23 @@ debit/credit state pairs).
 
 ## 0. Status
 
-Phases **P0 and P1 are implemented and shipped**; the rest is planned. This
-document is kept as the design record, not as a to-do list — see the table at the
-end of this section for what actually exists.
+**All phases are implemented.** This document is kept as the design record, not
+as a to-do list — see the table below for what exists.
 
 | Phase | Content | State |
 |---|---|---|
 | **P0** | Skeleton: config, transport, `KeyStore` (PKCS#12), `SignatureSigner`, `TokenProvider`, exceptions, `Money`, `nchl-npi:test` | **done** |
 | **P1** | Account validation / balance / statement, `postcipsbatch`, `postnchlipsbatch`, reporting, master data | **done** |
+| **P2** | VPA (participants, fetch account, pay, reporting) | **done** |
 | **P3** | Billers: categories, app journey, lodge, confirm, creditor status | **done** |
-| **P2** | VPA (participants, fetch account, pay, reporting) | planned |
-| **P4** | Billers Gateway v2 (JWS+JWE token, `npiObject`, `confirmbillerpay`) | planned |
-| **P5** | Inbound R2P webhooks + NCHL signature-verification middleware | planned |
-| **P6** | E-mandate tokenization, net settlement, NFC, account statement hardening | planned |
+| **P4** | Billers Gateway v2 (JWS+JWE token, `npiObject`, `confirmbillerpay`) | **done**, see limits |
+| **P5** | Inbound R2P webhooks + NCHL signature-verification middleware | **done** |
+| **P6** | E-mandate tokenization, net settlement, NFC, account statement | **done** |
 
-Current gates: 66 tests, PHPStan level max clean, Pint clean, CI green across
+Current gates: 141 tests, PHPStan level max clean, Pint clean, CI green across
 PHP 8.3/8.4 × Laravel 12/13.
 
-Two things carried forward from the build that are worth remembering:
+Four things carried forward from the build that are worth remembering:
 
 1. **No NCHL sandbox was available.** Every signed endpoint is asserted against a
    literal string from the specification, and all behaviour is covered by fixtures.
@@ -35,6 +34,13 @@ Two things carried forward from the build that are worth remembering:
 2. **The `postcipsbatch` token terminator is unresolved.** The specification prose
    puts a stray `;` after the transaction amount; its only worked example omits it.
    The default follows the example, and `NCHL_NPI_TOKEN_SEMICOLON=true` flips it.
+3. **The Billers Gateway JWE needs NCHL's certificate.** JWE is asymmetric, so the
+   content key must be wrapped to NCHL's public key. The codec accepts one and
+   round-trips locally without it, but cannot mint a token the gateway can open.
+4. **PHP cannot do OAEP-256.** `OPENSSL_PKCS1_OAEP_PADDING` is fixed to
+   SHA-1/MGF1-SHA1 with no digest parameter, while the specification names
+   `RSA-OAEP-256`. `GatewayTokenCodec` is an interface so a real JWT library can be
+   substituted without touching the domain.
 
 ---
 

@@ -1,5 +1,9 @@
 {
   "preset": "laravel",
+  "exclude": [
+    "vendor",
+    "run-gates.php"
+  ],
   "rules": {
     "declare_strict_types": true,
     "ordered_imports": {

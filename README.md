@@ -204,6 +204,89 @@ Every connection has its own token cache, lock and keystore.
 NchlNpi::connection('payroll')->payments()->postNonRealTime($batch, $txns);
 ```
 
+### VPA
+
+```php
+$account = NchlNpi::vpa()->fetchAccount('VPA-116', '9855555555', '2501');
+
+$result = NchlNpi::vpa()->pay(new VpaPayment(
+    originatorUniqueId: 'VPA-116',
+    vpa: $account->vpa,
+    bankId: $account->bankId,
+    requestIdentifier: $account->requestIdentifier,
+    debtorAgent: '0401',
+    debtorBranch: '53',
+    debtorAccountId: '0530039999999999',
+    debtorName: 'Raj Shrestha',
+    amount: Money::fromDecimal('200'),
+    remark: 'VPA payment',
+));
+```
+
+The VPA account-fetch signature goes in `requestToken`, not `token` — one of the
+specification's inconsistencies the domain handles for you.
+
+### Billers Gateway (iframe / webview)
+
+```php
+$session = new GatewaySession(
+    participantCode: 'himalayan',
+    sessionId: 'himalayan_4e20a191-753d-4efa-90bf-f4f538d8a4ba',
+    channel: 'web',
+    landingPage: 'biller-form',
+    billerCode: '24',
+    txnType: 'RT',
+);
+
+$url = NchlNpi::billersGateway()->landingUrl($session);
+```
+
+`landingUrl()` refuses to build a URL when the JWT claims and the query
+parameters disagree (the gateway's own error codes 900/901/902).
+
+### Request to Pay
+
+```php
+$result = NchlNpi::r2p()->request($r2pRequest);
+
+if ($result->wasReceived()) {
+    // NPI holds the request; the payer agent decides.
+}
+```
+
+Inbound payer messages land on the opt-in webhook route and dispatch
+`R2pReceived`.
+
+### E-mandate (direct debit)
+
+```php
+$authorised = NchlNpi::tokenization()->authorise($mandate);   // ['url' => ..., 'form' => ...]
+
+$token  = NchlNpi::tokenization()->stagePayment($paymentRequest);
+$result = NchlNpi::tokenization()->requestPayment(
+    participantId: 'MOCO@999',
+    token: $token,
+    amount: Money::fromDecimal('10.00'),
+    appId: 'GON-7-TVRS-1',
+    authorizationToken: $otp,   // only when secondary authorisation was required
+);
+```
+
+`authorise()` signs the mandate request and returns the form for you to POST —
+it is a browser redirect flow, so the package deliberately makes no HTTP call.
+
+### Settlement and NFC
+
+```php
+NchlNpi::settlement()->post($settlementBatch, $settlementTransactions);
+
+NchlNpi::nfc()->createPayment($nfcPayment);
+NchlNpi::nfc()->void($originalNfcTxnId, $issuerId, $amount, 'CUST', 'VOID-1');
+```
+
+`settlement()->post()` validates `batchCount`, `ctrlSum`, `totalDebit` and
+`totalCredit` against the transaction list **before** any network call.
+
 ## Response codes
 
 `PaymentState` folds the debit and credit legs into one word:
@@ -218,16 +301,72 @@ NchlNpi::connection('payroll')->payments()->postNonRealTime($batch, $txns);
 
 The raw codes stay available on `TransferResult::$debit` and `::$credit`.
 
+Run gates with accurate exit codes
+
+PowerShell turns any stderr output into a non-zero-looking error, and PHPStan
+writes its config banner to stderr, so piping these commands directly is
+misleading. `php run-gates.php` runs all three and reports real exit codes.
+
 ## What is implemented
 
-| Area                                                                     | Status  |
-| ------------------------------------------------------------------------ | ------- |
-| OAuth2 auth, PKCS#12 signing                                             | done    |
-| Account validation, balance, statement                                   | done    |
-| `postcipsbatch`, `postnchlipsbatch`, reporting                           | done    |
-| Master data (banks, branches, charges, caps)                             | done    |
-| Billers (categories, journey, lodge, confirm, creditor status)           | done    |
-| VPA, Billers Gateway (JWS+JWE), R2P webhooks, e-mandate, settlement, NFC | planned |
+Eleven domains, reachable from the facade, the manager, or
+`NchlNpi::connection($name)->...`:
+
+| Domain                 | Facade accessor         | Covers                                                    |
+| ---------------------- | ----------------------- | --------------------------------------------------------- |
+| `Payments`             | `payments()`            | `postcipsbatch`, `postnchlipsbatch`, transaction status    |
+| `Accounts`             | `accounts()`            | validation, balance enquiry, account statement             |
+| `Reports`              | `reports()`             | reporting by date, batch id, instruction id                |
+| `Directory`            | `directory()`           | banks, branches, charges, debit caps, member accounts       |
+| `Billers`              | `billers()`             | categories, app journey, lodge, confirm, creditor status    |
+| `BillersGateway`       | `billersGateway()`      | iframe/webview session, JWS+JWE token, `confirmbillerpay`   |
+| `Vpa`                  | `vpa()`                 | participants, fetch account, pay, VPA reporting             |
+| `R2p`                  | `r2p()`                 | participants, request to pay, payer payment                 |
+| `Tokenization`         | `tokenization()`        | e-mandate authorise, stage, request, cancel, renew, verify  |
+| `Settlement`           | `settlement()`          | third-party net settlement (`/psosettlement/v1/postbatch`)   |
+| `Nfc`                  | `nfc()`                 | NFC create, void, transaction report, settled sessions      |
+
+Inbound NPI calls (Request-to-Pay, mandate cancellation) are handled by opt-in
+routes, off by default:
+
+```dotenv
+NCHL_NPI_WEBHOOKS_ENABLED=true
+NCHL_NPI_CA_PATH=/secure/nchlrootca_2022.crt
+```
+
+With webhooks enabled, `POST api/nchl-npi/r2p/payer` and
+`POST api/nchl-npi/mandate/cancel` are registered behind
+`VerifyNchlSignature`. That middleware re-derives NCHL's canonical signed
+string from the payload and rejects anything that does not verify — it **fails
+closed**, so an unconfigured CA means every inbound message is a 401 rather than
+an instruction to move money.
+
+## Known limits
+
+The parts of the specification that cannot be completed without something from
+NCHL, stated plainly:
+
+- **Billers Gateway JWE needs NCHL's certificate.** JWE is asymmetric: the
+  content key must be wrapped to NCHL's public key. `OpenSslGatewayTokenCodec`
+  accepts a `$recipientPublicKeyPem` for exactly this. Until it is supplied the
+  codec round-trips locally but cannot produce a token the gateway can open.
+- **OAEP digest.** PHP's `OPENSSL_PKCS1_OAEP_PADDING` is fixed to SHA-1 with
+  MGF1-SHA1 and exposes no parameter to choose the digest, while the spec names
+  `RSA-OAEP-256`. The protected header records `RSA-OAEP-256`; a peer that
+  enforces it will reject the key wrap. Swapping in phpseclib or
+  `web-token/jwt-framework` is a constructor argument away, because the domain
+  depends only on the `GatewayTokenCodec` interface.
+- **Two certificate families.** The Billers gateway token is signed with the
+  **NPI Billers** key, while `confirmbillerpay.do` uses the **NPI** key.
+  `ConnectionConfig` holds one signing credential; the Billers key is passed to
+  the `BillersGateway` constructor.
+- **`NCHL_NPI_TOKEN_SEMICOLON`.** The specification prose puts a stray `;` after
+  the transaction amount in the `postcipsbatch` token string; its only worked
+example omits it. The default follows the example. Flip the flag if the sandbox
+answers `E003 INVALID TOKEN`.
+- **No live sandbox was available during development.** Every signed endpoint is
+  asserted against the specification's literal example strings, and behaviour is
+  covered by fixtures. The first live run is `php artisan nchl-npi:test`.
 
 ## Testing
 

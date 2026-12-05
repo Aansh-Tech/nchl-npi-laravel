@@ -16,9 +16,15 @@ use Aansh\NchlNpi\Contracts\ConnectionProvider;
 use Aansh\NchlNpi\Contracts\ReferenceStore;
 use Aansh\NchlNpi\Domain\Accounts;
 use Aansh\NchlNpi\Domain\Billers;
+use Aansh\NchlNpi\Domain\BillersGateway;
 use Aansh\NchlNpi\Domain\Directory;
+use Aansh\NchlNpi\Domain\Nfc;
 use Aansh\NchlNpi\Domain\Payments;
+use Aansh\NchlNpi\Domain\R2p;
 use Aansh\NchlNpi\Domain\Reports;
+use Aansh\NchlNpi\Domain\Settlement;
+use Aansh\NchlNpi\Domain\Tokenization;
+use Aansh\NchlNpi\Domain\Vpa;
 use Aansh\NchlNpi\Exceptions\ConfigurationException;
 use Aansh\NchlNpi\Support\CacheReferenceStore;
 use Aansh\NchlNpi\Support\Cast;
@@ -38,6 +44,12 @@ use Psr\Log\LoggerInterface;
  * @method Reports reports()
  * @method Directory directory()
  * @method Billers billers()
+ * @method BillersGateway billersGateway()
+ * @method Vpa vpa()
+ * @method R2p r2p()
+ * @method Tokenization tokenization()
+ * @method Settlement settlement()
+ * @method Nfc nfc()
  * @method ConnectionConfig config(?string $connection = null)
  */
 final class NchlNpiManager
@@ -93,7 +105,15 @@ final class NchlNpiManager
         $client->forget();
         $this->connectionProvider()->flush($name);
 
-        unset($this->clients[$name], $this->domains[$name]);
+        unset($this->clients[$name]);
+
+        // Domain objects are memoised under "<connection>|<class>", so they
+        // have to be dropped by prefix rather than by connection name alone.
+        foreach (array_keys($this->domains) as $key) {
+            if (str_starts_with($key, $name.'|')) {
+                unset($this->domains[$key]);
+            }
+        }
     }
 
     /**
@@ -122,6 +142,36 @@ final class NchlNpiManager
     public function billers(?string $connection = null): Billers
     {
         return $this->domain(Billers::class, $connection);
+    }
+
+    public function billersGateway(?string $connection = null): BillersGateway
+    {
+        return $this->domain(BillersGateway::class, $connection);
+    }
+
+    public function vpa(?string $connection = null): Vpa
+    {
+        return $this->domain(Vpa::class, $connection);
+    }
+
+    public function r2p(?string $connection = null): R2p
+    {
+        return $this->domain(R2p::class, $connection);
+    }
+
+    public function tokenization(?string $connection = null): Tokenization
+    {
+        return $this->domain(Tokenization::class, $connection);
+    }
+
+    public function settlement(?string $connection = null): Settlement
+    {
+        return $this->domain(Settlement::class, $connection);
+    }
+
+    public function nfc(?string $connection = null): Nfc
+    {
+        return $this->domain(Nfc::class, $connection);
     }
 
     /**
